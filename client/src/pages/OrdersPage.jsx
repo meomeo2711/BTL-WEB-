@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import {
-  Search, Printer, XCircle, ArrowRightLeft, Trash2, ReceiptText, Filter,
+  Search, XCircle, ArrowRightLeft, Trash2, ReceiptText, Filter, CreditCard, Banknote, QrCode,
 } from 'lucide-react';
 import { orderApi, settingsApi, tableApi } from '../api';
 import { useToast } from '../context/ToastContext';
@@ -9,6 +9,12 @@ import { formatCurrency, formatDate, searchList } from '../utils/text';
 import Modal from '../components/Modal';
 import PrintBill, { PAYMENT_LABELS, TYPE_LABELS, STATUS_LABELS } from '../components/PrintBill';
 import EmptyState from '../components/EmptyState';
+
+const PAYMENT_METHODS = [
+  { key: 'cash', label: 'Tiền mặt', icon: Banknote },
+  { key: 'transfer', label: 'Chuyển khoản', icon: CreditCard },
+  { key: 'vietqr', label: 'VietQR', icon: QrCode },
+];
 
 export default function OrdersPage() {
   const toast = useToast();
@@ -26,6 +32,11 @@ export default function OrdersPage() {
   const [moveOpen, setMoveOpen] = useState(false);
   const [moveTarget, setMoveTarget] = useState(null);
   const [tables, setTables] = useState([]);
+
+  // Thanh toán đơn pending
+  const [payOrderTarget, setPayOrderTarget] = useState(null);
+  const [payMethod, setPayMethod] = useState('cash');
+  const [amountPaid, setAmountPaid] = useState('');
 
   const load = async () => {
     try {
@@ -58,6 +69,21 @@ export default function OrdersPage() {
 
   const toggleSelect = (id) =>
     setSelected((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+
+  const handlePayOrder = async () => {
+    if (!payOrderTarget) return;
+    try {
+      await orderApi.pay(payOrderTarget._id, {
+        paymentMethod: payMethod,
+        amountPaid: Number(amountPaid) || payOrderTarget.total,
+      });
+      toast.success(`Đã thanh toán đơn ${payOrderTarget.orderNo}`);
+      setPayOrderTarget(null);
+      load();
+    } catch (err) {
+      toast.error(err.message);
+    }
+  };
 
   const handleCancel = async (order) => {
     if (!window.confirm(`Huỷ đơn ${order.orderNo}?`)) return;
@@ -218,6 +244,19 @@ export default function OrdersPage() {
                     </td>
                     <td>
                       <div style={{ display: 'flex', gap: 4 }}>
+                        {o.status === 'pending' && (
+                          <button
+                            className="btn btn-sm"
+                            title="Thanh toán"
+                            onClick={() => {
+                              setPayOrderTarget(o);
+                              setPayMethod('cash');
+                              setAmountPaid(String(o.total));
+                            }}
+                          >
+                            <CreditCard size={13} /> Thu tiền
+                          </button>
+                        )}
                         <button
                           className="btn btn-ghost btn-sm btn-icon"
                           title="Chi tiết"
@@ -257,6 +296,60 @@ export default function OrdersPage() {
           </div>
         </div>
       )}
+
+      {/* Modal thanh toán đơn pending */}
+      <Modal
+        open={Boolean(payOrderTarget)}
+        title={`Thanh toán đơn ${payOrderTarget?.orderNo || ''}`}
+        onClose={() => setPayOrderTarget(null)}
+        footer={
+          <>
+            <button className="btn btn-ghost" onClick={() => setPayOrderTarget(null)}>
+              Huỷ
+            </button>
+            <button className="btn" onClick={handlePayOrder}>
+              Xác nhận thanh toán
+            </button>
+          </>
+        }
+      >
+        {payOrderTarget && (
+          <>
+            <div className="pay-summary">
+              <div><span>Bàn</span><span>{payOrderTarget.tableName || 'Mang đi'}</span></div>
+              <div className="pay-total"><span>CẦN THU</span><span>{formatCurrency(payOrderTarget.total)}</span></div>
+            </div>
+            <div className="field" style={{ marginTop: 14 }}>
+              <label>Phương thức thanh toán</label>
+              <div className="chip-row">
+                {PAYMENT_METHODS.map((pm) => {
+                  const Icon = pm.icon;
+                  return (
+                    <button
+                      key={pm.key}
+                      className={`chip ${payMethod === pm.key ? 'active' : ''}`}
+                      onClick={() => setPayMethod(pm.key)}
+                    >
+                      <Icon size={14} /> {pm.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            {payMethod === 'cash' && (
+              <div className="field" style={{ marginTop: 14 }}>
+                <label>Tiền khách trả</label>
+                <input
+                  className="input"
+                  type="number"
+                  value={amountPaid}
+                  onChange={(e) => setAmountPaid(String(e.target.value).replace(/[^0-9]/g, ''))}
+                />
+              </div>
+            )}
+          </>
+        )}
+      </Modal>
 
       {/* Chi tiết đơn */}
       <Modal open={Boolean(detail)} title={`Đơn ${detail?.orderNo || ''}`} onClose={() => setDetail(null)}>

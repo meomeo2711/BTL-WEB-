@@ -48,6 +48,8 @@ export const tableApi = {
   list: (params) => api.get('/tables', { params }),
   create: (payload) => api.post('/tables', payload),
   update: (id, payload) => api.put(`/tables/${id}`, payload),
+  leave: (id) => api.post(`/tables/${id}/leave`),
+  clean: (id) => api.post(`/tables/${id}/clean`),
   remove: (id) => api.delete(`/tables/${id}`),
 };
 

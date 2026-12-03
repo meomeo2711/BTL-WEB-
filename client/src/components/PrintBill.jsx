@@ -74,7 +74,7 @@ export default function PrintBill({ order, shop }) {
           ${shop?.phone ? `ĐT: ${shop.phone}<br/>` : ''}
           Hoá đơn: ${order.orderNo}<br/>
           Ngày: ${new Date(order.paidAt || order.createdAt).toLocaleString('vi-VN')}<br/>
-          Thu ngữ: ${order.staffName || '-'}
+          Thu ngân: ${order.staffName || '-'}
           ${order.tableName ? ` | Bàn: ${order.tableName}` : ''}<br/>
           Loại: ${TYPE_LABELS[order.type] || order.type}
         </div>
